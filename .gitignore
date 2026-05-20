@@ -1,0 +1,30 @@
+# Node
+node_modules/
+.npm/
+
+# Next.js
+.next/
+out/
+
+# Expo / React Native
+.expo/
+.expo-shared/
+.web-build/
+
+# Rust
+target/
+**/*.rs.bk
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# macOS
+.DS_Store
