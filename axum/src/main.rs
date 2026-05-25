@@ -1,7 +1,6 @@
 use std::{env, sync::Arc};
 
-use solari::{app_router_with_vipps, app_router_with_vipps_and_stripe};
-use solari::{SolariPaymentService, StripeConfig, VippsConfig};
+use solari::{SolariPaymentService, SolariRouter, StripeConfig, VippsConfig};
 use tokio::sync::RwLock;
 
 mod handlers;
@@ -32,18 +31,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         })),
     };
 
-    let vipps_config = vipps_config_from_env()?;
-    let stripe_config = stripe_config_from_env_if_present()?;
+    let mut solari_router = SolariRouter::new()
+        .map_err(|error| -> Box<dyn std::error::Error> { Box::new(error) })?
+        .vipps(vipps_config_from_env()?);
 
-    let solari_api_router = if let Some(stripe_config) = stripe_config {
-        println!("solari routes enabled: /solari/pay, /solari/status, /solari/webhooks/vipps");
-        app_router_with_vipps_and_stripe(vipps_config, stripe_config)
-            .map_err(|error| -> Box<dyn std::error::Error> { Box::new(error) })?
+    if let Some(stripe_config) = stripe_config_from_env_if_present()? {
+        solari_router = solari_router.stripe(stripe_config);
+        println!("solari routes enabled: /solari/pay, /solari/stripe/pay, /solari/apple-pay/pay, /solari/status, /solari/webhooks/vipps, /solari/webhooks/stripe");
     } else {
-        println!("stripe disabled: /solari/pay still works for vipps; set STRIPE_SECRET_KEY to enable stripe/apple_pay provider in /solari/pay");
-        app_router_with_vipps(vipps_config)
-            .map_err(|error| -> Box<dyn std::error::Error> { Box::new(error) })?
-    };
+        println!("stripe disabled: /solari/pay works for vipps only; set STRIPE_SECRET_KEY to enable /solari/stripe/pay and /solari/apple-pay/pay");
+    }
+
+    let solari_api_router = solari_router.build();
 
     let app = create_router(state).merge(solari_api_router);
 

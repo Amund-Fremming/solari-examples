@@ -8,8 +8,11 @@ Super-slim Axum test backend for Solari.
 - `GET /status`: fetches live status from Vipps using the last payment reference.
 - `POST /wipe`: clears local test state (last payment reference + cached snapshot).
 - `POST /solari/pay`: generic Solari payment route (`provider` = `vipps`/`stripe`/`apple_pay`).
+- `POST /solari/stripe/pay`: Stripe card payment-intent endpoint.
+- `POST /solari/apple-pay/pay`: Stripe Apple Pay payment-intent endpoint.
 - `GET /solari/status`: generic Solari status route (currently `provider=vipps`).
 - `POST /solari/webhooks/vipps`: Vipps webhook receiver endpoint.
+- `POST /solari/webhooks/stripe`: Stripe webhook receiver endpoint.
 
 ## Example flow
 
@@ -61,6 +64,22 @@ Create an Apple Pay intent:
 curl -X POST http://127.0.0.1:3001/solari/pay \
 	-H 'content-type: application/json' \
 	-d '{"provider":"apple_pay","amount":2500,"currency":"nok","description":"Apple Pay test"}'
+```
+
+Create a Stripe card intent via dedicated endpoint:
+
+```bash
+curl -X POST http://127.0.0.1:3001/solari/stripe/pay \
+	-H 'content-type: application/json' \
+	-d '{"amount":2500,"currency":"nok","description":"Card test"}'
+```
+
+Create an Apple Pay intent via dedicated endpoint:
+
+```bash
+curl -X POST http://127.0.0.1:3001/solari/apple-pay/pay \
+	-H 'content-type: application/json' \
+	-d '{"amount":2500,"currency":"nok","description":"Apple Pay test"}'
 ```
 
 ## Run
