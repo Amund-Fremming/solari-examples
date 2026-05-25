@@ -8,7 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "@solari/solari-js": "file:../../packages/solari-js",
+    "@solari/solari-js": "file:../../solari/solari-js",
     "@stripe/react-stripe-js": "^2.8.0",
     "@stripe/stripe-js": "^4.10.0",
     "next": "15.0.4",

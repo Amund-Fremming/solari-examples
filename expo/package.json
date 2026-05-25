@@ -10,7 +10,7 @@
     "web": "expo start --web"
   },
   "dependencies": {
-    "@solari/solari-js": "file:../../packages/solari-js",
+    "@solari/solari-js": "file:../../solari/solari-js",
     "@stripe/stripe-react-native": "0.52.0",
     "@vippsmobilepay/sdk": "^2.4.2",
     "expo": "~54.0.0",

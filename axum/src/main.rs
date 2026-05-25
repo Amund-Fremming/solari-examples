@@ -11,7 +11,7 @@ use handlers::create_router;
 use models::{AppState, PaymentSnapshot, PaymentState};
 use ngrok::start_ngrok_tunnel;
 
-const WORKSPACE_ENV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.env");
+const WORKSPACE_ENV_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../.env");
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

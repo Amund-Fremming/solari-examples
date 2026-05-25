@@ -8,7 +8,11 @@ import {
   Text,
   View,
 } from "react-native";
-import { StripeProvider, useStripe } from "@stripe/stripe-react-native";
+import {
+  PaymentSheet,
+  StripeProvider,
+  useStripe,
+} from "@stripe/stripe-react-native";
 
 import {
   createNativeClientNoRedirect,
@@ -16,7 +20,13 @@ import {
   VippsButtonNative,
 } from "@solari/solari-js/native";
 
+const DEFAULT_AXUM_BASE_URL =
+  "https://setigerous-tamela-agitable.ngrok-free.dev";
+const EXPO_AXUM_BASE_URL =
+  process.env.EXPO_PUBLIC_AXUM_BASE_URL ?? DEFAULT_AXUM_BASE_URL;
+
 const vippsClient = createNativeClientNoRedirect({
+  baseUrl: EXPO_AXUM_BASE_URL,
   openUrl: async (url: string) => {
     await Linking.openURL(url);
     return "opened";
@@ -39,10 +49,10 @@ const FALLBACK_STATUS: PaymentSnapshot = {
 
 const STRIPE_PUBLISHABLE_KEY =
   process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
+const APP_DEEP_LINK_RETURN_URL = "solari-expo-test://vipps-return";
 
 function AppScreen() {
-  const { initPaymentSheet, presentPaymentSheet, isPlatformPaySupported } =
-    useStripe();
+  const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
   const [payment, setPayment] = useState<PaymentSnapshot>(FALLBACK_STATUS);
   const [feedback, setFeedback] = useState(
@@ -56,33 +66,6 @@ function AppScreen() {
     "Stripe SDK ready. Create an intent and open PaymentSheet.",
   );
   const [stripeBusy, setStripeBusy] = useState(false);
-  const [applePaySupported, setApplePaySupported] = useState<boolean | null>(
-    null,
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function detectApplePaySupport() {
-      try {
-        const supported = await isPlatformPaySupported();
-        if (!cancelled) {
-          setApplePaySupported(supported);
-        }
-      } catch (error) {
-        console.error("Failed to detect Apple Pay support", error);
-        if (!cancelled) {
-          setApplePaySupported(false);
-        }
-      }
-    }
-
-    void detectApplePaySupport();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isPlatformPaySupported]);
 
   useEffect(() => {
     let cancelled = false;
@@ -193,7 +176,9 @@ function AppScreen() {
     setFeedback("Creating the Vipps payment and opening the approval flow...");
 
     try {
-      const result = await vippsClient.startVippsPayment();
+      const result = await vippsClient.startVippsPayment({
+        returnUrl: APP_DEEP_LINK_RETURN_URL,
+      });
       const authResult = (result as { authSessionResult?: string | null })
         .authSessionResult;
       setPayment(result.payment);
@@ -222,7 +207,7 @@ function AppScreen() {
     }
   }
 
-  async function handleStripePress(flow: "card" | "apple_pay") {
+  async function handleStripePress() {
     if (!STRIPE_PUBLISHABLE_KEY) {
       setStripeFeedback(
         "Set EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY before using Stripe SDK in Expo.",
@@ -230,41 +215,31 @@ function AppScreen() {
       return;
     }
 
-    if (flow === "apple_pay" && applePaySupported === false) {
-      setStripeFeedback(
-        "Apple Pay is not available on this device/build. Use a physical iPhone with Wallet cards and a dev build, not Expo Go.",
-      );
-      return;
-    }
-
     setStripeBusy(true);
     setStripeFeedback(
-      `Creating ${flow} intent and opening Stripe PaymentSheet...`,
+      "Creating card intent and opening Stripe PaymentSheet...",
     );
 
     try {
       const payload = {
         amount: 2500,
         currency: "nok",
-        description: `Solari ${flow} Expo test`,
+        description: "Solari card Expo test",
       };
 
-      const intent =
-        flow === "apple_pay"
-          ? await vippsClient.applePayPay(payload)
-          : await vippsClient.stripePay(payload);
+      const intent = await vippsClient.stripePay(payload);
 
       const initResult = await initPaymentSheet({
         merchantDisplayName: "Solari Test",
         paymentIntentClientSecret: intent.client_secret,
         allowsDelayedPaymentMethods: true,
-        returnURL: "solari-expo-test://vipps-return",
-        applePay:
-          flow === "apple_pay"
-            ? {
-                merchantCountryCode: "NO",
-              }
-            : undefined,
+        applePay: {
+          merchantCountryCode: "NO",
+        },
+        link: {
+          display: PaymentSheet.LinkDisplay.NEVER,
+        },
+        returnURL: APP_DEEP_LINK_RETURN_URL,
       });
 
       if (initResult.error) {
@@ -348,7 +323,7 @@ function AppScreen() {
             <Pressable
               accessibilityRole="button"
               disabled={stripeBusy}
-              onPress={() => void handleStripePress("card")}
+              onPress={() => void handleStripePress()}
               style={({ pressed }) => [
                 styles.stripeButton,
                 pressed && !stripeBusy ? styles.secondaryButtonPressed : null,
@@ -356,28 +331,7 @@ function AppScreen() {
             >
               <Text style={styles.stripeButtonLabel}>Pay card (2500 NOK)</Text>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              disabled={stripeBusy || applePaySupported === false}
-              onPress={() => void handleStripePress("apple_pay")}
-              style={({ pressed }) => [
-                styles.appleButton,
-                pressed && !stripeBusy ? styles.secondaryButtonPressed : null,
-                stripeBusy || applePaySupported === false
-                  ? styles.buttonDisabled
-                  : null,
-              ]}
-            >
-              <Text style={styles.stripeButtonLabel}>Pay Apple Pay intent</Text>
-            </Pressable>
           </View>
-          <Text style={styles.panelHint}>
-            {applePaySupported === null
-              ? "Checking Apple Pay availability..."
-              : applePaySupported
-                ? "Apple Pay is available on this device."
-                : "Apple Pay unavailable here. PaymentSheet will fall back to Link/card methods."}
-          </Text>
           <Text style={styles.feedback}>{stripeFeedback}</Text>
         </View>
 
@@ -586,21 +540,10 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 16,
   },
-  appleButton: {
-    alignItems: "center",
-    backgroundColor: "#1f1f1f",
-    borderRadius: 999,
-    justifyContent: "center",
-    minHeight: 48,
-    paddingHorizontal: 16,
-  },
   stripeButtonLabel: {
     color: "#ffffff",
     fontSize: 14,
     fontWeight: "700",
-  },
-  buttonDisabled: {
-    opacity: 0.45,
   },
   missingStripeContainer: {
     paddingHorizontal: 20,
